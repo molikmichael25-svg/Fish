@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Brevard Fishing — Space Coast Angler's Guide</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow+Condensed:wght@300;400;600;700&family=Barlow:ital,wght@0,300;0,400;1,300&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+:root {
+  --navy:#0a1628; --deep:#070f1d; --ocean:#0d2b45;
+  --teal:#0b8fa8; --aqua:#17c3d4; --gold:#e8a020;
+  --coral:#e05a38; --green:#5db87a; --yellow:#c8b464;
+  --light:#c8dde8; --muted:#5a7a92; --text:#ddeef5; --white:#f0f8ff;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+html,body { height:100%; overflow:hidden; font-family:'Barlow',sans-serif; background:var(--deep); color:var(--text); }
+
+header {
+position:fixed; top:0; left:0; right:0; z-index:1000; height:54px;
+background:linear-gradient(90deg,#070f1d,#0a1e35 60%,#091a2e);
+border-bottom:1px solid rgba(11,143,168,.35);
+display:flex; align-items:center; justify-content:space-between; padding:0 14px;
+box-shadow:0 2px 20px rgba(0,0,0,.6);
+}
+.logo { display:flex; align-items:center; gap:10px; }
+.logo-icon { font-size:24px; filter:drop-shadow(0 0 10px rgba(23,195,212,.7)); }
+.logo h1 { font-family:‘Bebas Neue’,cursive; font-size:22px; letter-spacing:3px; color:var(–aqua); text-shadow:0 0 20px rgba(23,195,212,.5); line-height:1; }
+.logo span { font-family:‘Barlow Condensed’,sans-serif; font-size:9px; font-weight:300; letter-spacing:3px; color:var(–muted); text-transform:uppercase; display:block; }
+.filters { display:flex; gap:5px; }
+.filter-btn {
+font-family:‘Barlow Condensed’,sans-serif; font-size:10px; font-weight:700; letter-spacing:1.5px; text-transform:uppercase;
+padding:4px 10px; border-radius:2px; border:1px solid rgba(11,143,168,.3);
+background:transparent; color:var(–muted); cursor:pointer; transition:all .2s;
+}
+.filter-btn:hover { color:var(–white); border-color:var(–teal); background:rgba(11,143,168,.15); }
+.filter-btn.active { background:var(–teal); border-color:var(–teal); color:var(–white); box-shadow:0 0 10px rgba(11,143,168,.4); }
+
+.layout { display:flex; position:fixed; top:54px; left:0; right:0; bottom:0; }
+
+.sidebar {
+width:310px; flex-shrink:0; background:var(–navy);
+border-right:1px solid rgba(11,143,168,.18);
+display:flex; flex-direction:column; overflow:hidden;
+}
+.sidebar-top { padding:10px 13px 9px; border-bottom:1px solid rgba(11,143,168,.12); flex-shrink:0; }
+.spot-count { font-family:‘Barlow Condensed’,sans-serif; font-size:9px; letter-spacing:2px; color:var(–muted); text-transform:uppercase; margin-bottom:7px; }
+.search-wrap { position:relative; }
+.search-wrap input {
+width:100%; background:rgba(255,255,255,.05); border:1px solid rgba(11,143,168,.25); border-radius:3px;
+padding:7px 10px 7px 30px; color:var(–text); font-family:‘Barlow’,sans-serif; font-size:12px; outline:none; transition:border-color .2s;
+}
+.search-wrap input:focus { border-color:var(–teal); }
+.search-wrap input::placeholder { color:var(–muted); }
+.search-icon { position:absolute; left:9px; top:50%; transform:translateY(-50%); color:var(–muted); font-size:12px; pointer-events:none; }
+
+.spot-list { overflow-y:auto; flex:1; }
+.spot-list::-webkit-scrollbar { width:3px; }
+.spot-list::-webkit-scrollbar-thumb { background:rgba(11,143,168,.25); border-radius:2px; }
+
+.spot-card {
+padding:11px 13px; border-bottom:1px solid rgba(255,255,255,.04);
+cursor:pointer; transition:background .15s; border-left:3px solid transparent;
+}
+.spot-card:hover { background:rgba(11,143,168,.07); }
+.spot-card.active { background:rgba(11,143,168,.14); border-left-color:var(–teal); }
+.sc-top { display:flex; align-items:flex-start; justify-content:space-between; margin-bottom:3px; }
+.sc-name { font-family:‘Barlow Condensed’,sans-serif; font-weight:700; font-size:13px; color:var(–white); line-height:1.2; }
+.sc-badge { font-family:‘Barlow Condensed’,sans-serif; font-size:8px; font-weight:700; letter-spacing:1px; text-transform:uppercase; padding:2px 6px; border-radius:2px; white-space:nowrap; margin-left:5px; flex-shrink:0; }
+.b-inshore  { background:rgba(23,195,212,.15);  color:#17c3d4; border:1px solid rgba(23,195,212,.3); }
+.b-offshore { background:rgba(232,160,32,.15);  color:#e8a020; border:1px solid rgba(232,160,32,.3); }
+.b-surf     { background:rgba(224,90,56,.15);   color:#e05a38; border:1px solid rgba(224,90,56,.3); }
+.b-pier     { background:rgba(93,184,122,.15);  color:#5db87a; border:1px solid rgba(93,184,122,.3); }
+.b-bridge   { background:rgba(200,180,100,.15); color:#c8b464; border:1px solid rgba(200,180,100,.3); }
+.sc-fish { font-size:11px; color:var(–muted); font-style:italic; margin-bottom:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.sc-meta { display:flex; gap:8px; font-family:‘Barlow Condensed’,sans-serif; font-size:10px; color:var(–muted); }
+
+.map-wrap { flex:1; position:relative; }
+#map { width:100%; height:100%; }
+
+/* Leaflet overrides */
+.leaflet-control-zoom a { background:var(–navy)!important; color:var(–aqua)!important; border-color:rgba(11,143,168,.3)!important; }
+.leaflet-control-zoom a:hover { background:var(–ocean)!important; }
+.leaflet-control-attribution { background:rgba(7,15,29,.8)!important; color:var(–muted)!important; font-size:9px!important; }
+.leaflet-control-attribution a { color:var(–teal)!important; }
+.leaflet-popup-content-wrapper { background:var(–navy)!important; border:1px solid rgba(11,143,168,.4)!important; border-radius:4px!important; box-shadow:0 8px 32px rgba(0,0,0,.7)!important; padding:0!important; }
+.leaflet-popup-content { margin:0!important; width:auto!important; }
+.leaflet-popup-tip { background:var(–navy)!important; }
+.leaflet-popup-close-button { color:var(–muted)!important; top:8px!important; right:8px!important; font-size:16px!important; }
+.popup-inner { padding:12px 14px; min-width:190px; }
+.popup-name { font-family:‘Barlow Condensed’,sans-serif; font-weight:700; font-size:16px; color:var(–white); margin-bottom:3px; }
+.popup-fish { font-size:11px; color:var(–muted); font-style:italic; margin-bottom:8px; }
+.popup-btn { font-family:‘Barlow Condensed’,sans-serif; font-size:11px; font-weight:700; letter-spacing:1px; text-transform:uppercase; padding:6px 0; background:var(–teal); color:var(–white); border:none; border-radius:2px; cursor:pointer; width:100%; transition:background .2s; }
+.popup-btn:hover { background:var(–aqua); }
+
+/* Detail Panel */
+.detail {
+position:absolute; top:12px; right:12px; width:300px;
+background:var(–navy); border:1px solid rgba(11,143,168,.35); border-radius:5px;
+box-shadow:0 12px 40px rgba(0,0,0,.75); z-index:800;
+max-height:calc(100vh - 80px); overflow-y:auto;
+transform:translateX(340px); transition:transform .32s cubic-bezier(.25,.8,.25,1);
+}
+.detail.open { transform:translateX(0); }
+.detail::-webkit-scrollbar { width:3px; }
+.detail::-webkit-scrollbar-thumb { background:rgba(11,143,168,.25); }
+.d-hero { height:130px; display:flex; align-items:center; justify-content:center; position:relative; }
+.d-close { position:absolute; top:8px; right:8px; background:rgba(7,15,29,.8); border:1px solid rgba(11,143,168,.3); color:var(–text); width:26px; height:26px; border-radius:2px; cursor:pointer; font-size:14px; display:flex; align-items:center; justify-content:center; transition:all .2s; }
+.d-close:hover { background:var(–teal); }
+.d-body { padding:13px; }
+.d-badge { font-family:‘Barlow Condensed’,sans-serif; font-size:9px; font-weight:700; letter-spacing:2px; text-transform:uppercase; padding:2px 8px; border-radius:2px; display:inline-block; margin-bottom:5px; }
+.d-name { font-family:‘Bebas Neue’,cursive; font-size:21px; color:var(–white); letter-spacing:2px; line-height:1.1; margin-bottom:2px; }
+.d-addr { font-size:11px; color:var(–muted); margin-bottom:11px; }
+.d-stats { display:grid; grid-template-columns:1fr 1fr; gap:5px; margin-bottom:12px; }
+.stat { background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.06); border-radius:3px; padding:6px 9px; }
+.stat-lbl { font-family:‘Barlow Condensed’,sans-serif; font-size:9px; letter-spacing:1.5px; text-transform:uppercase; color:var(–muted); margin-bottom:2px; }
+.stat-val { font-family:‘Barlow Condensed’,sans-serif; font-size:13px; font-weight:600; color:var(–white); }
+.d-section { margin-bottom:11px; }
+.d-lbl { font-family:‘Barlow Condensed’,sans-serif; font-size:9px; font-weight:700; letter-spacing:2px; text-transform:uppercase; color:var(–teal); margin-bottom:5px; padding-bottom:3px; border-bottom:1px solid rgba(11,143,168,.18); }
+.fish-grid { display:grid; grid-template-columns:1fr 1fr; gap:4px; }
+.fish-cell { background:rgba(11,143,168,.08); border:1px solid rgba(11,143,168,.18); border-radius:3px; padding:5px 7px; display:flex; align-items:center; gap:5px; }
+.fish-emoji { font-size:18px; }
+.fish-name { font-family:‘Barlow Condensed’,sans-serif; font-size:11px; font-weight:600; color:var(–light); }
+.seasons { display:flex; flex-wrap:wrap; gap:4px; }
+.season-pill { font-family:‘Barlow Condensed’,sans-serif; font-size:11px; font-weight:600; padding:2px 8px; border-radius:10px; background:rgba(232,160,32,.13); color:var(–gold); border:1px solid rgba(232,160,32,.22); }
+.tips { font-size:12px; color:var(–light); line-height:1.65; font-style:italic; }
+.d-footer { display:flex; align-items:center; justify-content:space-between; padding:7px 11px; background:rgba(0,0,0,.2); border-top:1px solid rgba(11,143,168,.12); font-family:‘Barlow Condensed’,sans-serif; font-size:10px; color:var(–muted); }
+.copy-btn { background:none; border:none; color:var(–teal); cursor:pointer; font-size:13px; transition:opacity .2s; }
+.copy-btn:hover { opacity:.6; }
+
+/* Legend */
+.legend {
+position:absolute; bottom:16px; left:12px;
+background:rgba(7,15,29,.88); border:1px solid rgba(11,143,168,.22);
+border-radius:4px; padding:9px 12px; z-index:700; backdrop-filter:blur(6px);
+}
+.leg-title { font-family:‘Barlow Condensed’,sans-serif; font-size:9px; font-weight:700; letter-spacing:2px; text-transform:uppercase; color:var(–muted); margin-bottom:6px; }
+.leg-item { display:flex; align-items:center; gap:6px; margin-bottom:4px; font-family:‘Barlow Condensed’,sans-serif; font-size:11px; color:var(–light); }
+.leg-dot { width:9px; height:9px; border-radius:50%; flex-shrink:0; }
+
+@keyframes fadeIn { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:none} }
+</style>
+
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">🎣</div>
+    <div>
+      <h1>Brevard Fishing</h1>
+      <span>Space Coast Angler's Guide</span>
+    </div>
+  </div>
+  <div class="filters" id="filters">
+    <button class="filter-btn active" data-type="all">All</button>
+    <button class="filter-btn" data-type="inshore">Inshore</button>
+    <button class="filter-btn" data-type="offshore">Offshore</button>
+    <button class="filter-btn" data-type="surf">Surf</button>
+    <button class="filter-btn" data-type="pier">Pier</button>
+    <button class="filter-btn" data-type="bridge">Bridge</button>
+  </div>
+</header>
+
+<div class="layout">
+  <div class="sidebar">
+    <div class="sidebar-top">
+      <div class="spot-count" id="spotCount">20 fishing spots</div>
+      <div class="search-wrap">
+        <span class="search-icon">🔍</span>
+        <input type="text" id="searchInput" placeholder="Search spots or fish species…">
+      </div>
+    </div>
+    <div class="spot-list" id="spotList"></div>
+  </div>
+
+  <div class="map-wrap">
+    <div id="map"></div>
+
+```
+<div class="detail" id="detail">
+  <div class="d-hero" id="dHero">
+    <button class="d-close" id="dClose">✕</button>
+  </div>
+  <div class="d-body">
+    <div class="d-badge" id="dBadge"></div>
+    <div class="d-name" id="dName"></div>
+    <div class="d-addr" id="dAddr"></div>
+    <div class="d-stats" id="dStats"></div>
+    <div class="d-section">
+      <div class="d-lbl">Target Species</div>
+      <div class="fish-grid" id="dFish"></div>
+    </div>
+    <div class="d-section">
+      <div class="d-lbl">Best Seasons</div>
+      <div class="seasons" id="dSeasons"></div>
+    </div>
+    <div class="d-section">
+      <div class="d-lbl">Angler Tips</div>
+      <div class="tips" id="dTips"></div>
+    </div>
+    <div class="d-section">
+      <div class="d-lbl">Access & Info</div>
+      <div class="tips" id="dAccess"></div>
+    </div>
+  </div>
+  <div class="d-footer">
+    <span id="dCoords"></span>
+    <button class="copy-btn" id="dCopy" title="Copy coordinates">📋</button>
+  </div>
+</div>
+
+<div class="legend">
+  <div class="leg-title">Spot Type</div>
+  <div class="leg-item"><div class="leg-dot" style="background:#17c3d4"></div>Inshore / IRL</div>
+  <div class="leg-item"><div class="leg-dot" style="background:#e8a020"></div>Offshore</div>
+  <div class="leg-item"><div class="leg-dot" style="background:#e05a38"></div>Surf</div>
+  <div class="leg-item"><div class="leg-dot" style="background:#5db87a"></div>Pier</div>
+  <div class="leg-item"><div class="leg-dot" style="background:#c8b464"></div>Bridge</div>
+</div>
+```
+
+  </div>
+</div>
+
+<script>
+const SPOTS = [
+  {id:1,name:"Benson Reef",type:"offshore",lat:28.495,lng:-80.420,emoji:"⚓",
+   fish:[{e:"🐟",n:"Amberjack"},{e:"🐠",n:"Grouper"},{e:"🐡",n:"Snapper"},{e:"🦈",n:"Cobia"},{e:"🐟",n:"Kingfish"}],
+   rating:4.9,depth:"83 ft",tide:"Incoming",boat:true,license:true,
+   seasons:["Spring","Summer","Fall"],
+   tips:"One of the top structure spots in Brevard. Work bottom jigs and live bait around the reef edges. AJs stack deep in summer. Cobia cruise the surface in spring — watch for them following cownose rays. Best on the incoming tide.",
+   access:"Boat only. ~17nm east of Port Canaveral. Launch at Jetty Park or CCSIA. Popular mark: 28°29.7'N 80°25.2'W."},
+
+  {id:2,name:"Fathom 27 (Offshore)",type:"offshore",lat:28.465,lng:-80.380,emoji:"🌊",
+   fish:[{e:"🐟",n:"Mahi-Mahi"},{e:"🐡",n:"Wahoo"},{e:"🐠",n:"Tuna"},{e:"🗡️",n:"Swordfish"},{e:"⛵",n:"Sailfish"}],
+   rating:4.8,depth:"100–180 ft",tide:"N/A",boat:true,license:true,
+   seasons:["Summer","Fall","Winter"],
+   tips:"Troll ballyhoo and lures for pelagics. Mahi under floating weedlines — look for color-change water. Swordfishing excellent at depth on overnight trips. Wahoo love high-speed trolling at 12–15 knots.",
+   access:"Boat only. ~20nm+ from Port Canaveral. Full day or overnight trip. Calm seas required. Bigger boat recommended."},
+
+  {id:3,name:"Port Canaveral Inlet",type:"offshore",lat:28.412,lng:-80.575,emoji:"🚢",
+   fish:[{e:"🐟",n:"Spanish Mackerel"},{e:"🦈",n:"Cobia"},{e:"💙",n:"Bluefish"},{e:"🐡",n:"Flounder"},{e:"🐠",n:"Snook"}],
+   rating:4.7,depth:"15–40 ft",tide:"Outgoing",boat:true,license:true,
+   seasons:["Spring","Summer","Fall"],
+   tips:"Spring cobia run north along the beach in March–May. Troll the rip current at the inlet mouth for mackerel. Flounder love sandy potholes just inside the inlet. The jetty rocks hold sheepshead year-round.",
+   access:"Boat or walk the jetty rocks. Jetty Park has a pier and public boat launch. Parking fee applies."},
+
+  {id:4,name:"Mosquito Lagoon Flats",type:"inshore",lat:28.620,lng:-80.800,emoji:"🦟",
+   fish:[{e:"🔴",n:"Redfish"},{e:"🥁",n:"Black Drum"},{e:"🐟",n:"Spotted Seatrout"},{e:"🐡",n:"Flounder"},{e:"🐠",n:"Snook"}],
+   rating:4.9,depth:"1–4 ft",tide:"Low (sight)",boat:true,license:true,
+   seasons:["Year-Round"],
+   tips:"World-class shallow water sight fishing for giant redfish. Pole into the flats on low tide and cast to tailing or cruising fish. 5\" paddle tails in natural colors are deadly. Extremely shallow — know your draft.",
+   access:"Boat/kayak via Haulover Canal or Titusville area ramps. MINWR permits required in some zones. Catch & release culture strongly encouraged."},
+
+  {id:5,name:"Banana River NMZ",type:"inshore",lat:28.380,lng:-80.680,emoji:"🐊",
+   fish:[{e:"🔴",n:"Redfish"},{e:"🐟",n:"Spotted Seatrout"},{e:"🐠",n:"Snook"},{e:"🥁",n:"Black Drum"},{e:"🐘",n:"Manatee Zone"}],
+   rating:4.8,depth:"1–4 ft",tide:"Low (sight)",boat:false,license:true,
+   seasons:["Year-Round"],
+   tips:"World-class kayak/paddle fishing for redfish in a protected no-motor zone. Paddle in and sight cast to schooling reds. Go early before wind kicks up. One of the most productive fisheries in FL.",
+   access:"Kayak/paddle only in NMZ. Launch from CCSIA ramp or Rotary Park. No motors allowed. Bring serious bug spray."},
+
+  {id:6,name:"Haulover Canal",type:"inshore",lat:28.644,lng:-80.794,emoji:"🌿",
+   fish:[{e:"🔴",n:"Redfish"},{e:"🐠",n:"Snook"},{e:"🐟",n:"Catfish"},{e:"🌊",n:"Ladyfish"},{e:"🐡",n:"Flounder"}],
+   rating:4.7,depth:"3–10 ft",tide:"Any",boat:true,license:true,
+   seasons:["Year-Round"],
+   tips:"Canal and adjacent lagoon flats hold big reds year-round. Excellent gateway to Mosquito Lagoon. Manatees are common. Great kayak launch point with easy access to open flats.",
+   access:"Free ramp at Haulover Canal. MINWR access. Speed restrictions in manatee zones. Porta-potty on site. Bring bug spray — the name is no joke."},
+
+  {id:7,name:"Ballard Park (IRL Melbourne)",type:"inshore",lat:28.101,lng:-80.587,emoji:"⛵",
+   fish:[{e:"🔴",n:"Redfish"},{e:"🐟",n:"Spotted Seatrout"},{e:"🐡",n:"Flounder"},{e:"🐠",n:"Snook"},{e:"🐟",n:"Mangrove Snapper"}],
+   rating:4.5,depth:"2–6 ft",tide:"Incoming",boat:true,license:true,
+   seasons:["Fall","Winter","Spring"],
+   tips:"Public ramp with solid IRL access. Reds and trout cruise seagrass edges at low light. Sight fish the shallows for reds on calm mornings — early is everything.",
+   access:"Free public park and boat ramp. Parking available. Great south Melbourne IRL launch point."},
+
+  {id:8,name:"Castaways Point Park",type:"inshore",lat:28.040,lng:-80.580,emoji:"🛶",
+   fish:[{e:"🐟",n:"Spotted Seatrout"},{e:"🔴",n:"Redfish"},{e:"🐠",n:"Mangrove Snapper"},{e:"💫",n:"Stingray"},{e:"🥁",n:"Black Drum"}],
+   rating:4.4,depth:"4–8 ft",tide:"High",boat:false,license:false,
+   seasons:["Year-Round"],
+   tips:"Multiple fishing docks with easy walk-on access. Bottom fish with live or dead shrimp. Stingrays are abundant — shuffle your feet! Good winter trout spot when fish push into warm backcountry.",
+   access:"Free park. Open 8AM–9PM. Restrooms on site. Multiple docks. Walk-on — no boat needed. Palm Bay area."},
+
+  {id:9,name:"Fisherman's Landing (Grant)",type:"inshore",lat:27.921,lng:-80.520,emoji:"⚓",
+   fish:[{e:"🔴",n:"Redfish"},{e:"🐟",n:"Snook"},{e:"🐠",n:"Spotted Seatrout"},{e:"🐡",n:"Flounder"},{e:"🐟",n:"Mangrove Snapper"}],
+   rating:4.6,depth:"3–8 ft",tide:"Incoming",boat:false,license:false,
+   seasons:["Year-Round"],
+   tips:"Great southern Brevard IRL access. Fish the docks for snapper and trout. Islands to the east hold classic redfish territory. Good kayak/canoe launch.",
+   access:"Free. Open 24 hours. Restrooms. Multiple docks. Good kayak launch. Popular with local southern Brevard anglers."},
+
+  {id:10,name:"Christenson's Landing (Grant)",type:"inshore",lat:27.931,lng:-80.527,emoji:"🏁",
+   fish:[{e:"🔴",n:"Redfish"},{e:"🐟",n:"Snook"},{e:"🐠",n:"Spotted Seatrout"},{e:"🐡",n:"Flounder"},{e:"🐠",n:"Tarpon"}],
+   rating:4.6,depth:"N/A",tide:"Any",boat:true,license:true,
+   seasons:["Year-Round"],
+   tips:"Best boat ramp in southern Brevard — smooth, well-maintained, close to Sebastian Inlet. Excellent access to backcountry IRL and inlet fishing.",
+   access:"Free public ramp. Fills up fast on weekends — arrive early. Restrooms on site. BBQ restaurant across the street."},
+
+  {id:11,name:"Pineda Causeway (US-528)",type:"bridge",lat:28.158,lng:-80.645,emoji:"🌉",
+   fish:[{e:"🐟",n:"Snook"},{e:"🐠",n:"Tarpon"},{e:"🔴",n:"Redfish"},{e:"🐟",n:"Spotted Seatrout"},{e:"⚡",n:"Jack Crevalle"}],
+   rating:4.8,depth:"6–18 ft",tide:"Incoming (night)",boat:false,license:false,
+   seasons:["Spring","Summer","Fall"],
+   tips:"Night fish the lights in summer for monster snook. Tarpon roll under the bridge on the incoming tide — free-line a live mullet. Redfish stack on seagrass edges at low tide. Work 4\" paddle tails on pilings.",
+   access:"Free. Park on causeway shoulders. Walk-on bridge catwalks. No fishing license required from a bridge or pier in FL."},
+
+  {id:12,name:"Melbourne Causeway (US-192)",type:"bridge",lat:28.073,lng:-80.609,emoji:"🌉",
+   fish:[{e:"🐟",n:"Snook"},{e:"🐠",n:"Tarpon"},{e:"🐡",n:"Sheepshead"},{e:"🔴",n:"Redfish"},{e:"🥁",n:"Black Drum"}],
+   rating:4.7,depth:"8–14 ft",tide:"Incoming",boat:false,license:false,
+   seasons:["Spring","Summer","Fall"],
+   tips:"One of the most reliable snook bridges on the Space Coast. Fish lighted pilings at night with live shrimp or paddle tails. Sheepshead and black drum love barnacle-covered pilings — use fiddler crabs.",
+   access:"Free. Ample shoulder parking. Catwalks on both sides. No fishing license needed from bridge in FL."},
+
+  {id:13,name:"Merritt Island Causeway",type:"bridge",lat:28.356,lng:-80.713,emoji:"🌉",
+   fish:[{e:"🐟",n:"Snook"},{e:"🐡",n:"Sheepshead"},{e:"🔴",n:"Redfish"},{e:"🐠",n:"Spotted Seatrout"},{e:"💙",n:"Bluefish"}],
+   rating:4.5,depth:"6–16 ft",tide:"Outgoing",boat:false,license:false,
+   seasons:["Year-Round"],
+   tips:"IRL park nearby makes this a great combo spot. Fish the current breaks and channel edges near bridge structure. Dolphins almost guaranteed company. Good year-round sheepshead on the pilings.",
+   access:"Free. Intracoastal Waterway Park adjacent. Dock access and parking. Open 6AM–9PM."},
+
+  {id:14,name:"Indialantic Beach / Cloisters",type:"surf",lat:28.088,lng:-80.563,emoji:"🏄",
+   fish:[{e:"🐟",n:"Pompano"},{e:"🐠",n:"Whiting"},{e:"💙",n:"Bluefish"},{e:"🐟",n:"Spanish Mackerel"},{e:"🦈",n:"Cobia"}],
+   rating:4.6,depth:"2–8 ft",tide:"Incoming",boat:false,license:false,
+   seasons:["Fall","Winter","Spring"],
+   tips:"Walk the beach early and look for the trough near the second sandbar. Pompano love sandfleas and Fishbites in the wash. Spring cobia patrol within casting range — bring a heavy rod. Bluefish blitzes in fall.",
+   access:"Free public beach. Multiple access points along A1A. No license needed for saltwater surf fishing in FL."},
+
+  {id:15,name:"Canaveral National Seashore",type:"surf",lat:28.795,lng:-80.760,emoji:"🏖️",
+   fish:[{e:"🔴",n:"Redfish"},{e:"🐟",n:"Pompano"},{e:"💙",n:"Bluefish"},{e:"🐡",n:"Flounder"},{e:"🐠",n:"Whiting"}],
+   rating:4.8,depth:"2–10 ft",tide:"Incoming",boat:false,license:false,
+   seasons:["Fall","Winter","Spring"],
+   tips:"Pristine undeveloped beach — miles of fishable surf. Redfish cruise the troughs at dawn. One rod on the bottom with cut bait, one working lures through the wash. 4WD beach driving with permit.",
+   access:"$25/vehicle 4WD permit or walk-in. Open 6AM–6PM. Check for launch closures due to KSC rocket schedules."},
+
+  {id:16,name:"Melbourne Beach Surf",type:"surf",lat:28.068,lng:-80.564,emoji:"🌊",
+   fish:[{e:"🐟",n:"Pompano"},{e:"🐠",n:"Snook"},{e:"🐡",n:"Tarpon"},{e:"⚡",n:"Jack Crevalle"},{e:"🌊",n:"Ladyfish"}],
+   rating:4.5,depth:"2–8 ft",tide:"High",boat:false,license:false,
+   seasons:["Spring","Summer","Fall"],
+   tips:"Summer tarpon roll through the beach June–August — pitch live mullet into rolling schools. Snook prowl the wash at night in summer. Pompano and whiting year-round in the troughs.",
+   access:"Free public beach. Multiple pulloffs along A1A. Melbourne Beach Pier is nearby landmark."},
+
+  {id:17,name:"Jetty Park Pier",type:"pier",lat:28.408,lng:-80.588,emoji:"🎡",
+   fish:[{e:"🐟",n:"Spanish Mackerel"},{e:"🐡",n:"Flounder"},{e:"🐠",n:"Sheepshead"},{e:"💙",n:"Bluefish"},{e:"🐟",n:"Snook"},{e:"🦈",n:"Cobia"}],
+   rating:4.5,depth:"12–25 ft",tide:"Any",boat:false,license:false,
+   seasons:["Year-Round"],
+   tips:"Great vantage over the Port Canaveral inlet mouth. Spanish mackerel and cobia visible from pier in spring. Sheepshead on pilings year-round. Watch cruise ships and rocket launches while you fish.",
+   access:"$15 park entry. Open 7AM–9PM. No fishing license required from pier in FL. Bait available nearby in Cape Canaveral."},
+
+  {id:18,name:"Melbourne Beach Pier",type:"pier",lat:28.068,lng:-80.568,emoji:"🌅",
+   fish:[{e:"🐟",n:"Snook"},{e:"🐠",n:"Pompano"},{e:"🐡",n:"Spanish Mackerel"},{e:"💙",n:"Bluefish"},{e:"🌊",n:"Tarpon"}],
+   rating:4.7,depth:"8–15 ft",tide:"Incoming",boat:false,license:false,
+   seasons:["Spring","Summer","Fall"],
+   tips:"Best sunset pier in Brevard — great fishing too. Summer snook are the main event — fish pilings at dusk with live mullet or paddle tails. Dolphin sightings almost certain.",
+   access:"Free to access. Small parking fee. Open 6AM–7PM. No fishing license required from pier in FL."},
+
+  {id:19,name:"Sebastian Inlet Jetty",type:"inshore",lat:27.860,lng:-80.447,emoji:"🌊",
+   fish:[{e:"🐟",n:"Snook"},{e:"🐠",n:"Tarpon"},{e:"🔴",n:"Redfish"},{e:"🐡",n:"Flounder"},{e:"🐟",n:"Sheepshead"}],
+   rating:4.9,depth:"8–22 ft",tide:"Outgoing",boat:true,license:true,
+   seasons:["Fall","Winter","Spring"],
+   tips:"Arguably the best snook inlet on FL's East Coast. Fish the south jetty on the falling tide for slot snook. Tarpon stack in summer — live pinfish or mullet are deadly. First light is magic here.",
+   access:"Sebastian Inlet State Park — $8/vehicle. Bait shop, pier, restrooms, campground. South jetty is the money spot."},
+
+  {id:20,name:"Rockledge Valencia Dock",type:"inshore",lat:28.337,lng:-80.717,emoji:"🏛️",
+   fish:[{e:"🐡",n:"Pufferfish"},{e:"🐟",n:"Mangrove Snapper"},{e:"🐠",n:"Spotted Seatrout"},{e:"🌊",n:"Ladyfish"},{e:"💫",n:"Stingray"}],
+   rating:4.6,depth:"6–12 ft",tide:"Any",boat:false,license:false,
+   seasons:["Year-Round"],
+   tips:"Scenic historic dock on the IRL. Shrimp on the bottom consistently produces. Dolphins frequently swim past. Calm, relaxed fishing vibe — great for kids or evening sessions.",
+   access:"Free. Open 6AM–10PM. Street parking across from the dock. Easy walk-on access in the historic Rockledge Dr area."},
+];
+
+const TYPE_COLORS = {inshore:'#17c3d4',offshore:'#e8a020',surf:'#e05a38',pier:'#5db87a',bridge:'#c8b464'};
+const BADGE_CLASS = {inshore:'b-inshore',offshore:'b-offshore',surf:'b-surf',pier:'b-pier',bridge:'b-bridge'};
+const HERO_BG = {
+  inshore:'linear-gradient(135deg,#0d2b45,#091a2e)',
+  offshore:'linear-gradient(135deg,#1a2a00,#0d1a00)',
+  surf:'linear-gradient(135deg,#2d1200,#1a0800)',
+  pier:'linear-gradient(135deg,#0d2b1a,#091a10)',
+  bridge:'linear-gradient(135deg,#1a1800,#0d0d00)'
+};
+
+// Init map centered on Brevard County
+const map = L.map('map',{zoomControl:true}).setView([28.22,-80.65],10);
+
+// Dark styled tile layer (Stadia Alidade Dark — free, no key)
+L.tileLayer('https://tiles.stadiamaps.com/tiles/alidade_smooth_dark/{z}/{x}/{y}{r}.png',{
+  attribution:'&copy; <a href="https://stadiamaps.com/">Stadia Maps</a> &copy; <a href="https://openmaptiles.org/">OpenMapTiles</a> &copy; <a href="https://openstreetmap.org">OSM</a>',
+  maxZoom:20
+}).addTo(map);
+
+let activeFilter='all', searchQuery='', markerMap={};
+
+function makeIcon(type,active=false){
+  const c=TYPE_COLORS[type], s=active?36:28;
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${s}" height="${s+10}">
+    <circle cx="${s/2}" cy="${s/2}" r="${s/2-1}" fill="${c}" fill-opacity="0.22"/>
+    <circle cx="${s/2}" cy="${s/2}" r="${s/2-5}" fill="${c}" stroke="rgba(255,255,255,0.9)" stroke-width="1.5"/>
+    <polygon points="${s/2-5},${s-2} ${s/2+5},${s-2} ${s/2},${s+8}" fill="${c}"/>
+  </svg>`;
+  return L.divIcon({html:svg,className:'',iconSize:[s,s+10],iconAnchor:[s/2,s+10],popupAnchor:[0,-(s+5)]});
+}
+
+function getFiltered(){
+  const q=searchQuery.toLowerCase();
+  return SPOTS.filter(s=>{
+    const mt=activeFilter==='all'||s.type===activeFilter;
+    const mq=!q||s.name.toLowerCase().includes(q)||s.type.includes(q)||s.fish.some(f=>f.n.toLowerCase().includes(q));
+    return mt&&mq;
+  });
+}
+
+function renderMarkers(){
+  Object.values(markerMap).forEach(m=>map.removeLayer(m));
+  markerMap={};
+  getFiltered().forEach(spot=>{
+    const marker=L.marker([spot.lat,spot.lng],{icon:makeIcon(spot.type)});
+    marker.bindPopup(L.popup({closeButton:true,className:'',maxWidth:240}).setContent(
+      `<div class="popup-inner">
+        <div class="popup-name">${spot.emoji} ${spot.name}</div>
+        <div class="popup-fish">${spot.fish.map(f=>f.n).join(' · ')}</div>
+        <button class="popup-btn" onclick="openDetail(${spot.id})">View Details →</button>
+      </div>`
+    ));
+    marker.on('click',()=>{ highlightCard(spot.id); });
+    marker.addTo(map);
+    markerMap[spot.id]=marker;
+  });
+}
+
+function renderSidebar(){
+  const f=getFiltered();
+  document.getElementById('spotCount').textContent=`${f.length} fishing spot${f.length!==1?'s':''} found`;
+  document.getElementById('spotList').innerHTML=f.map((s,i)=>`
+    <div class="spot-card" id="card-${s.id}" onclick="openDetail(${s.id})" style="animation:fadeIn .3s ${i*20}ms both">
+      <div class="sc-top">
+        <div class="sc-name">${s.emoji} ${s.name}</div>
+        <div class="sc-badge ${BADGE_CLASS[s.type]}">${s.type}</div>
+      </div>
+      <div class="sc-fish">${s.fish.map(f=>f.n).join(' · ')}</div>
+      <div class="sc-meta">
+        <span>⭐ ${s.rating}</span>
+        <span>${s.boat?'⛵ Launch':'🚶 Walk-On'}</span>
+        <span>${s.license?'📋 License':'🆓 Free'}</span>
+      </div>
+    </div>
+  `).join('');
+}
+
+function highlightCard(id){
+  document.querySelectorAll('.spot-card').forEach(c=>c.classList.remove('active'));
+  const card=document.getElementById('card-'+id);
+  if(card){card.classList.add('active');card.scrollIntoView({behavior:'smooth',block:'nearest'});}
+}
+
+window.openDetail=function(id){
+  const spot=SPOTS.find(s=>s.id===id);
+  if(!spot)return;
+
+  map.flyTo([spot.lat,spot.lng],Math.max(map.getZoom(),13),{duration:0.9});
+  if(markerMap[id])markerMap[id].openPopup();
+  highlightCard(id);
+
+  const hero=document.getElementById('dHero');
+  hero.style.background=HERO_BG[spot.type];
+  hero.innerHTML=`
+    <span style="font-size:64px;line-height:1;filter:drop-shadow(0 4px 16px rgba(0,0,0,.7))">${spot.emoji}</span>
+    <button class="d-close" onclick="closeDetail()">✕</button>
+  `;
+
+  document.getElementById('dBadge').textContent=spot.type.toUpperCase();
+  document.getElementById('dBadge').className=`d-badge ${BADGE_CLASS[spot.type]}`;
+  document.getElementById('dName').textContent=spot.name;
+  document.getElementById('dAddr').textContent='📍 '+spot.lat.toFixed(4)+'°N, '+Math.abs(spot.lng).toFixed(4)+'°W';
+
+  document.getElementById('dStats').innerHTML=`
+    <div class="stat"><div class="stat-lbl">Depth</div><div class="stat-val">${spot.depth}</div></div>
+    <div class="stat"><div class="stat-lbl">Best Tide</div><div class="stat-val">${spot.tide}</div></div>
+    <div class="stat"><div class="stat-lbl">Rating</div><div class="stat-val">⭐ ${spot.rating}</div></div>
+    <div class="stat"><div class="stat-lbl">License</div><div class="stat-val">${spot.license?'📋 Required':'🆓 None'}</div></div>
+  `;
+  document.getElementById('dFish').innerHTML=spot.fish.map(f=>`<div class="fish-cell"><span class="fish-emoji">${f.e}</span><span class="fish-name">${f.n}</span></div>`).join('');
+  document.getElementById('dSeasons').innerHTML=spot.seasons.map(s=>`<span class="season-pill">${s}</span>`).join('');
+  document.getElementById('dTips').textContent=spot.tips;
+  document.getElementById('dAccess').textContent=spot.access;
+
+  const coordStr=`${spot.lat.toFixed(4)}°N  ${Math.abs(spot.lng).toFixed(4)}°W`;
+  document.getElementById('dCoords').textContent=coordStr;
+  document.getElementById('dCopy').onclick=()=>{
+    navigator.clipboard?.writeText(coordStr);
+    document.getElementById('dCopy').textContent='✅';
+    setTimeout(()=>document.getElementById('dCopy').textContent='📋',1500);
+  };
+
+  document.getElementById('detail').classList.add('open');
+};
+
+window.closeDetail=function(){
+  document.getElementById('detail').classList.remove('open');
+  document.querySelectorAll('.spot-card').forEach(c=>c.classList.remove('active'));
+};
+
+document.getElementById('dClose').addEventListener('click',closeDetail);
+
+document.querySelectorAll('.filter-btn').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('.filter-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    activeFilter=btn.dataset.type;
+    renderMarkers();
+    renderSidebar();
+  });
+});
+
+document.getElementById('searchInput').addEventListener('input',e=>{
+  searchQuery=e.target.value;
+  renderMarkers();
+  renderSidebar();
+});
+
+renderMarkers();
+renderSidebar();
+</script>
+
+</body>
+</html>
